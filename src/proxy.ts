@@ -1,0 +1,14 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { COOKIE, passwordSet, validToken } from '@/lib/auth';
+
+export async function proxy(request: NextRequest) {
+  if (!passwordSet()) return NextResponse.next();
+  if (await validToken(request.cookies.get(COOKIE)?.value)) return NextResponse.next();
+  if (request.nextUrl.pathname.startsWith('/api/')) return Response.json({ error: 'Sign in required' }, { status: 401 });
+  return NextResponse.redirect(new URL('/login', request.url));
+}
+
+// Feeds (/feeds/<token>/…) and generated images (/img/…) stay public so Meta and Google can fetch them.
+export const config = {
+  matcher: ['/((?!login|api/login|feeds/|img/|_next/static|_next/image|favicon.ico|icon.svg|robots.txt|llms.txt).*)'],
+};

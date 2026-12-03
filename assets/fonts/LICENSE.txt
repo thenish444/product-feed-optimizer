@@ -1,0 +1,5 @@
+Inter (Inter-Regular.otf, Inter-Bold.otf) is used as the fallback font when a template's own font
+has not been uploaded.
+
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+Licensed under the SIL Open Font License, Version 1.1: https://openfontlicense.org

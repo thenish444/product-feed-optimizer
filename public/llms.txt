@@ -1,0 +1,10 @@
+# Product Feed Optimizer
+
+> Free, open-source, self-hosted product feed optimiser and catalogue creative generator. Reads products from Shopify, WooCommerce, any XML/CSV/JSON feed, or by reading schema.org data from a website's product pages; checks feed health; writes Google-ready titles and ad copy with the user's own LLM key; turns a layered PSD template into an image for every product; and publishes Meta and Google Merchant Center feeds or pushes via their APIs.
+
+- PSD layers named product, title, description, price, sale_price, offer, logo, background, cta are filled per product. Text shrinks to fit; the offer group hides when a product has no offer.
+- Meta feed uses template images as the main image; Google feed uses the clean product photo (Google disallows promotional overlays).
+- Scheduled sync every few hours; only changed products are re-rendered.
+- Deploy with Docker on any VPS or Railway/Render/Fly.io with a persistent volume.
+- License: MIT. Author: Danish Ansari (https://ansaridanish.com).
+- Source: https://github.com/thenish444/product-feed-optimizer

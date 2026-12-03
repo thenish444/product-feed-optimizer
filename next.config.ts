@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  poweredByHeader: false,
+  // Native modules must load from node_modules at runtime, not be bundled.
+  serverExternalPackages: ["better-sqlite3", "@napi-rs/canvas", "ag-psd", "archiver"],
   turbopack: {
     rules: {
       "*.css": {
