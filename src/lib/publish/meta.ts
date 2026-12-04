@@ -1,12 +1,13 @@
 import type { ProductRow, Settings, TemplateRow } from '../types';
 import { effective } from '../product';
 import type { ImageMap } from '../feeds';
+import { env, HOSTED } from '../hosted';
 
 /**
  * Push to a Meta catalogue with the Catalog Batch API (/items_batch).
  * Env: META_ACCESS_TOKEN (system user, catalog_management), META_CATALOG_ID, optional META_API_VERSION.
  */
-export const metaPushConfigured = () => Boolean(process.env.META_ACCESS_TOKEN && process.env.META_CATALOG_ID);
+export const metaPushConfigured = () => !HOSTED && Boolean(env('META_ACCESS_TOKEN') && env('META_CATALOG_ID'));
 
 export function metaItem(r: ProductRow, s: Settings, templates: TemplateRow[], images: ImageMap): Record<string, unknown> {
   const p = effective(r);
@@ -30,8 +31,8 @@ export function metaItem(r: ProductRow, s: Settings, templates: TemplateRow[], i
 }
 
 export async function pushMeta(rows: ProductRow[], removedIds: string[], s: Settings, templates: TemplateRow[], images: ImageMap, onProgress?: (done: number, total: number) => void) {
-  const v = process.env.META_API_VERSION || 'v26.0';
-  const url = `https://graph.facebook.com/${v}/${process.env.META_CATALOG_ID}/items_batch`;
+  const v = env('META_API_VERSION') || 'v26.0';
+  const url = `https://graph.facebook.com/${v}/${env('META_CATALOG_ID')}/items_batch`;
   const requests = [
     ...rows.filter((r) => !r.overrides.exclude).map((r) => ({ method: 'UPDATE', data: metaItem(r, s, templates, images) })),
     ...removedIds.map((id) => ({ method: 'DELETE', data: { id } })),
@@ -41,7 +42,7 @@ export async function pushMeta(rows: ProductRow[], removedIds: string[], s: Sett
   const errors: string[] = [];
   for (let i = 0; i < requests.length; i += 1000) {
     const body = new URLSearchParams({
-      access_token: process.env.META_ACCESS_TOKEN!, item_type: 'PRODUCT_ITEM', allow_upsert: 'true',
+      access_token: env('META_ACCESS_TOKEN'), item_type: 'PRODUCT_ITEM', allow_upsert: 'true',
       requests: JSON.stringify(requests.slice(i, i + 1000)),
     });
     const res = await fetch(url, { method: 'POST', body });

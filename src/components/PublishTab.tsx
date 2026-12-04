@@ -6,6 +6,8 @@ export default function PublishTab({ state, refresh, run }: Ctx) {
   const s = state.settings;
   const set = async (patch: Record<string, unknown>) => { await api('/api/settings', { method: 'POST', json: patch }); await refresh(); };
 
+  if (state.hosted) return <HostedPublish state={state} />;
+
   return (
     <div className="space-y-5">
       <div className="grid gap-5 lg:grid-cols-2">
@@ -66,6 +68,49 @@ export default function PublishTab({ state, refresh, run }: Ctx) {
         </div>
       </Card>
 
+      <Card title="Recent activity">
+        <ul className="divide-y divide-line text-[14px]">
+          {state.jobs.length === 0 && <li className="py-2 text-muted">Nothing yet.</li>}
+          {state.jobs.map((j) => (
+            <li key={j.id} className="flex flex-wrap items-baseline gap-3 py-2">
+              <span className="w-36 shrink-0 font-mono text-[12px] text-muted">{new Date(j.started_at).toLocaleString()}</span>
+              <Pill tone={j.status === 'done' ? 'good' : j.status === 'error' ? 'bad' : 'signal'}>{j.kind}</Pill>
+              <span className="min-w-0 flex-1 text-ink-2">{j.message}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+/** Hosted test server: no public feed links or API pushes, so everything is offered as downloads. */
+function HostedPublish({ state }: Pick<Ctx, 'state'>) {
+  const rendered = state.templates.reduce((a, t) => a + t.rendered, 0);
+  return (
+    <div className="space-y-5">
+      <Notice>Publishing to Meta and Google Merchant Center is turned off on this hosted test server, and feed links aren&apos;t public. Download the files below and upload them yourself, or <a className="font-semibold underline" href="https://github.com/thenish444/product-feed-optimizer">self-host the tool</a> to publish automatically.</Notice>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card title="Images">
+          <p className="text-[14px] text-ink-2">{rendered ? `${rendered} template images ready.` : 'Render a template in Creatives first.'}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a className="btn btn-primary" href="/api/download/images.zip" aria-disabled={!rendered}>Download all images (ZIP)</a>
+            <a className="btn btn-secondary" href="/api/download/images.csv">Image list (CSV)</a>
+          </div>
+          <p className="mt-3 text-[13px] text-muted">Upload the images to your own storage or CDN if you want to use them in a catalogue feed; the links in these files only open for you while signed in here.</p>
+        </Card>
+        <Card title="Feed files">
+          <p className="text-[14px] text-ink-2">Your products with the improved titles and descriptions, in each platform&apos;s format.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a className="btn btn-secondary" href="/api/download/meta.xml">Meta feed (XML)</a>
+            <a className="btn btn-secondary" href="/api/download/google.xml">Google feed (XML)</a>
+          </div>
+          <ol className="mt-3 list-decimal space-y-1 pl-5 text-[13px] text-muted">
+            <li>Meta: Commerce Manager → catalogue → Data sources → Add items → Data feed → Upload a file.</li>
+            <li>Google: Merchant Center → Products → Data sources → Add products from a file → Upload a file.</li>
+          </ol>
+        </Card>
+      </div>
       <Card title="Recent activity">
         <ul className="divide-y divide-line text-[14px]">
           {state.jobs.length === 0 && <li className="py-2 text-muted">Nothing yet.</li>}

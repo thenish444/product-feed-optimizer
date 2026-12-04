@@ -4,15 +4,16 @@ import type { ProductRow, Settings } from '../types';
 import { effective } from '../product';
 import type { ImageMap } from '../feeds';
 import { pool } from '../sources/common';
+import { env, HOSTED } from '../hosted';
 
 /**
  * Push to Google Merchant Center with Merchant API v1 (productInputs.insert into an API data source).
  * Env: GOOGLE_MERCHANT_ID, GOOGLE_MERCHANT_DATA_SOURCE_ID, GOOGLE_SERVICE_ACCOUNT_JSON (file path or the JSON itself).
  */
-export const googlePushConfigured = () => Boolean(process.env.GOOGLE_MERCHANT_ID && process.env.GOOGLE_MERCHANT_DATA_SOURCE_ID && process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+export const googlePushConfigured = () => !HOSTED && Boolean(env('GOOGLE_MERCHANT_ID') && env('GOOGLE_MERCHANT_DATA_SOURCE_ID') && env('GOOGLE_SERVICE_ACCOUNT_JSON'));
 
 function serviceAccount(): { client_email: string; private_key: string } {
-  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_JSON!.trim();
+  const raw = env('GOOGLE_SERVICE_ACCOUNT_JSON').trim();
   return JSON.parse(raw.startsWith('{') ? raw : fs.readFileSync(raw, 'utf8'));
 }
 
@@ -59,8 +60,8 @@ export function googleInput(r: ProductRow, s: Settings, images: ImageMap) {
 }
 
 export async function pushGoogle(rows: ProductRow[], removedIds: string[], s: Settings, images: ImageMap, onProgress?: (done: number, total: number) => void) {
-  const acct = process.env.GOOGLE_MERCHANT_ID!;
-  const ds = `accounts/${acct}/dataSources/${process.env.GOOGLE_MERCHANT_DATA_SOURCE_ID}`;
+  const acct = env('GOOGLE_MERCHANT_ID');
+  const ds = `accounts/${acct}/dataSources/${env('GOOGLE_MERCHANT_DATA_SOURCE_ID')}`;
   const errors: string[] = [];
   let done = 0, ok = 0;
   const live = rows.filter((r) => !r.overrides.exclude);

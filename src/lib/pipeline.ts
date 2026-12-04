@@ -17,10 +17,14 @@ import type { ImageMap } from './feeds';
 import type { ProductRow, TemplateRow } from './types';
 import { metaPushConfigured, pushMeta } from './publish/meta';
 import { googlePushConfigured, pushGoogle } from './publish/google';
+import { checkQuota, ctxForUser, env, expired, HOSTED, runAs, safeFetch, userFolders } from './hosted';
+import { closeDb, DATA_ROOT, workspaceCreated } from './db';
 
 /* ---------------------------------------------------------------- jobs */
 
 export class BusyError extends Error {}
+
+const HOSTED_MAX_PRODUCTS = Number(process.env.HOSTED_MAX_PRODUCTS || 300);
 
 /** Run one background job at a time. Returns the job id immediately. */
 export function runJob(kind: string, fn: (job: number) => Promise<string>): number {
@@ -39,9 +43,11 @@ export async function syncNow(job?: number): Promise<string> {
   const s = getSettings();
   if (!s.source) throw new Error('Connect a store first.');
   const products = await fetchSource({ ...s.source, currency: s.source.currency || s.currencyOverride }, (m) => job && updateJob(job, { message: m }));
-  const r = syncProducts(s.source.type, products);
+  const capped = HOSTED ? products.slice(0, HOSTED_MAX_PRODUCTS) : products;
+  const r = syncProducts(s.source.type, capped);
   db.prepare('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run('last_sync', JSON.stringify({ at: new Date().toISOString(), ...r }));
-  return `Synced ${r.total} products: ${r.added} new, ${r.changed} changed, ${r.removed} removed.`;
+  const cap = capped.length < products.length ? ` Only the first ${HOSTED_MAX_PRODUCTS} of ${products.length} were read on this test server.` : '';
+  return `Synced ${r.total} products: ${r.added} new, ${r.changed} changed, ${r.removed} removed.${cap}`;
 }
 
 export function lastSync(): { at: string; total: number; added: number; changed: number; removed: number } | null {
@@ -108,7 +114,7 @@ async function productImage(url?: string): Promise<Buffer | undefined> {
   try {
     // Ask Shopify's CDN for a sensible size instead of the original.
     const u = /cdn\.shopify\.com/.test(url) && !/[?&]width=/.test(url) ? `${url}${url.includes('?') ? '&' : '?'}width=1200` : url;
-    const res = await fetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30_000) });
+    const res = await safeFetch(u, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(30_000) });
     if (!res.ok) return undefined;
     const buf = Buffer.from(await res.arrayBuffer());
     fs.writeFileSync(file, buf);
@@ -118,7 +124,7 @@ async function productImage(url?: string): Promise<Buffer | undefined> {
 
 /** Optional background removal with remove.bg. Results are cached, so each photo is only sent once. */
 async function cutout(url: string, img: Buffer): Promise<Buffer> {
-  const key = process.env.REMOVE_BG_API_KEY;
+  const key = env('REMOVE_BG_API_KEY');
   if (!key) return img;
   const file = path.join(dirs.cache, crypto.createHash('sha1').update(`cutout:${url}`).digest('hex') + '.png');
   if (fs.existsSync(file)) return fs.readFileSync(file);
@@ -131,7 +137,7 @@ async function cutout(url: string, img: Buffer): Promise<Buffer> {
   fs.writeFileSync(file, out);
   return out;
 }
-export const removeBgConfigured = () => Boolean(process.env.REMOVE_BG_API_KEY);
+export const removeBgConfigured = () => Boolean(env('REMOVE_BG_API_KEY'));
 
 let fontsLoaded = 0;
 export function loadFonts() {
@@ -164,6 +170,7 @@ export async function renderOne(row: ProductRow, t: TemplateRow, force = false):
 }
 
 export async function renderAll(job?: number, force = false): Promise<string> {
+  await checkQuota();
   loadFonts();
   const templates = listTemplates();
   if (!templates.length) throw new Error('Upload a PSD template first.');
@@ -197,6 +204,7 @@ function removedIds(): string[] {
 }
 
 export async function publish(target: 'meta' | 'google', job?: number): Promise<string> {
+  if (HOSTED) throw new Error('Publishing is turned off on the hosted test server. Download the images and feed files instead, or self-host the tool to publish.');
   const s = getSettings();
   const rows = listProducts();
   const progress = (d: number, t: number) => job && updateJob(job, { progress: d, total: t });
@@ -224,17 +232,37 @@ export async function fullRun(job: number): Promise<string> {
 /* ---------------------------------------------------------------- scheduler */
 
 const g = globalThis as unknown as { __feedTimer?: NodeJS.Timeout };
+
+function tickOne() {
+  const s = getSettings();
+  if (!s.source || !s.syncHours || runningJob()) return;
+  const last = lastSync();
+  const hours = HOSTED ? Math.max(6, s.syncHours) : s.syncHours;
+  if (last && Date.now() - new Date(last.at).getTime() < hours * 3600_000) return;
+  runJob('scheduled run', fullRun);
+}
+
+/** Hosted: wipe a workspace once it is older than the retention period. Returns true if wiped. */
+function expireOne(folder: string): boolean {
+  if (!expired(workspaceCreated()) || runningJob()) return false;
+  const base = path.join(DATA_ROOT, 'users', folder);
+  closeDb(base);
+  fs.rmSync(base, { recursive: true, force: true });
+  console.log(`cleanup: reset feed workspace ${folder}`);
+  return true;
+}
+
 export function startScheduler() {
   if (g.__feedTimer) return;
-  const tick = () => {
-    try {
-      const s = getSettings();
-      if (!s.source || !s.syncHours || runningJob()) return;
-      const last = lastSync();
-      if (last && Date.now() - new Date(last.at).getTime() < s.syncHours * 3600_000) return;
-      runJob('scheduled run', fullRun);
-    } catch { /* never crash the server from the scheduler */ }
+  const tick = async () => {
+    if (!HOSTED) { try { tickOne(); } catch { /* never crash the server from the scheduler */ } return; }
+    for (const folder of userFolders(DATA_ROOT)) {
+      try {
+        const ctx = await ctxForUser(folder).catch(() => ({ uid: folder, email: '', keys: {} }));
+        runAs(ctx, () => { if (!expireOne(folder)) tickOne(); });
+      } catch (e) { console.error('scheduler', folder, e); }
+    }
   };
-  g.__feedTimer = setInterval(tick, 5 * 60_000);
-  setTimeout(tick, 30_000);
+  g.__feedTimer = setInterval(() => void tick(), 5 * 60_000);
+  setTimeout(() => void tick(), 30_000);
 }

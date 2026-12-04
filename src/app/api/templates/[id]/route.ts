@@ -1,7 +1,8 @@
 import { deleteTemplate, getTemplate, updateTemplateOptions } from '@/lib/db';
 import type { TemplateOptions } from '@/lib/types';
+import { withUser } from '@/lib/hosted';
 
-export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const PATCH = withUser(async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (!getTemplate(id)) return Response.json({ error: 'Not found' }, { status: 404 });
   const b = (await req.json().catch(() => ({}))) as Partial<TemplateOptions>;
@@ -13,10 +14,10 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (b.primary === true) patch.primary = true;
   updateTemplateOptions(id, patch);
   return Response.json({ ok: true });
-}
+});
 
-export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const DELETE = withUser(async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   deleteTemplate(id);
   return Response.json({ ok: true });
-}
+});

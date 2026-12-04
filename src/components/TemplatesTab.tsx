@@ -78,7 +78,7 @@ export default function TemplatesTab({ state, refresh, run }: Ctx) {
                 </div>
                 <label className="flex items-center gap-3 text-[14px]"><input type="checkbox" className="h-5 w-5" checked={t.options.blendWhite} onChange={async (e) => { await api(`/api/templates/${t.id}`, { method: 'PATCH', json: { blendWhite: e.target.checked } }); refresh(); }} />Blend white photo backgrounds into the design</label>
                 <label className="flex items-center gap-3 text-[14px]"><input type="checkbox" className="h-5 w-5" disabled={!state.removeBg} checked={Boolean(t.options.removeBg)} onChange={async (e) => { await api(`/api/templates/${t.id}`, { method: 'PATCH', json: { removeBg: e.target.checked } }); refresh(); }} />
-                  <span>Cut the product out of its photo background{!state.removeBg && <span className="block text-[12px] text-muted">Needs REMOVE_BG_API_KEY (remove.bg). Each photo is sent once and cached.</span>}</span></label>
+                  <span>Cut the product out of its photo background{!state.removeBg && <span className="block text-[12px] text-muted">{state.hosted ? <>Needs a remove.bg key: <a className="underline" href={`${state.hosted.keysUrl}#removebg`}>add it in Your keys</a>.</> : 'Needs REMOVE_BG_API_KEY (remove.bg).'} Each photo is sent once and cached.</span>}</span></label>
                 {t.warnings.length > 0 && (
                   <div><p className="label">Template check</p><ul className="list-disc space-y-1 pl-5 text-[13px] text-ink-2">{t.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul></div>
                 )}

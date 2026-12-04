@@ -2,10 +2,11 @@ import { getSettings, listProducts, listTemplates } from '@/lib/db';
 import { checkProduct } from '@/lib/health';
 import { effective, offerFor, shortDescription, shortTitle } from '@/lib/product';
 import { imageMap } from '@/lib/pipeline';
+import { withUser } from '@/lib/hosted';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: Request) {
+export const GET = withUser(async function GET(req: Request) {
   const url = new URL(req.url);
   const q = (url.searchParams.get('q') || '').toLowerCase();
   const issue = url.searchParams.get('issue') || '';
@@ -30,4 +31,4 @@ export async function GET(req: Request) {
     };
   });
   return Response.json({ total, page, size, items });
-}
+});

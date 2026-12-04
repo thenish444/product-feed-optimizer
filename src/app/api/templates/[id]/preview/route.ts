@@ -3,11 +3,12 @@ import { loadFonts, renderOne } from '@/lib/pipeline';
 import { dirs } from '@/lib/db';
 import fs from 'fs';
 import path from 'path';
+import { withUser } from '@/lib/hosted';
 
 export const dynamic = 'force-dynamic';
 
 /** Render (or reuse) one product on a template and return the JPEG. */
-export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const GET = withUser(async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const t = getTemplate(id);
   if (!t) return new Response('Not found', { status: 404 });
@@ -22,4 +23,4 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   } catch (e) {
     return new Response(`Render failed: ${(e as Error).message}`, { status: 500 });
   }
-}
+});

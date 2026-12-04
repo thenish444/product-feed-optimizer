@@ -6,6 +6,7 @@ import { metaPushConfigured } from './publish/meta';
 import { googlePushConfigured } from './publish/google';
 import { lastSync, removeBgConfigured, textLimits } from './pipeline';
 import { passwordSet } from './auth';
+import { HOSTED, PORTAL_PUBLIC_URL } from './hosted';
 
 export function appState() {
   const products = listProducts();
@@ -35,8 +36,9 @@ export function appState() {
       google: `${base}/feeds/${token}/google.xml`,
       images: `${base}/feeds/${token}/images.csv`,
     },
-    publicUrlSet: Boolean(process.env.PUBLIC_URL),
-    passwordSet: passwordSet(),
+    publicUrlSet: HOSTED || Boolean(process.env.PUBLIC_URL),
+    passwordSet: HOSTED || passwordSet(),
+    hosted: HOSTED ? { keysUrl: `${PORTAL_PUBLIC_URL}/keys`, maxProducts: Number(process.env.HOSTED_MAX_PRODUCTS || 300) } : null,
     jobs: recentJobs(),
     running: runningJob() || null,
   };

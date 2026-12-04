@@ -1,9 +1,10 @@
 import { getProduct, setOverrides } from '@/lib/db';
 import type { Overrides } from '@/lib/types';
+import { withUser } from '@/lib/hosted';
 
 const FIELDS: (keyof Overrides)[] = ['seo_title', 'short_title', 'short_description', 'offer', 'color', 'gender', 'material', 'google_product_category', 'exclude'];
 
-export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const PATCH = withUser(async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const p = getProduct(decodeURIComponent(id));
   if (!p) return Response.json({ error: 'Not found' }, { status: 404 });
@@ -15,4 +16,4 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   for (const f of Object.keys(patch)) if (f !== 'exclude') (patch[f] ? manual.add(f) : manual.delete(f));
   setOverrides(p.id, { ...patch, __manual: [...manual] } as Overrides);
   return Response.json({ ok: true });
-}
+});

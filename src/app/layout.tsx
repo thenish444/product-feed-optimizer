@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { BRAND } from '@/lib/brand';
+import { HostedBar } from '@/components/HostedBar';
 
 export const metadata: Metadata = {
   title: `${BRAND.appName}: product feeds and catalogue creatives for Meta and Google`,
@@ -10,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (<html lang="en"><body>{children}</body></html>);
+  return (<html lang="en"><body><HostedBar tool="Feed Optimizer" guide="feed" />{children}</body></html>);
 }

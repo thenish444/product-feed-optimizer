@@ -56,7 +56,7 @@ export default function ProductsTab({ state, refresh, run, tick }: Ctx) {
               <button type="button" className="btn btn-primary" disabled={Boolean(state.running)} onClick={() => run('ai')}>Write copy for new and changed</button>
               <button type="button" className="btn btn-secondary" disabled={Boolean(state.running)} onClick={() => run('ai-all')}>Rewrite all</button>
             </div>
-          ) : <div className="mt-3"><Notice>Add <code>AI_PROVIDER</code> (gemini, openai or anthropic) and <code>AI_API_KEY</code> to your <code>.env</code> and restart.</Notice></div>}
+          ) : <div className="mt-3"><Notice>{state.hosted ? <>To write titles and descriptions with AI, <a className="font-semibold underline" href={`${state.hosted.keysUrl}#gemini`}>add a Gemini, OpenAI or Claude key in Your keys</a>, then reload this page.</> : <>Add <code>AI_PROVIDER</code> (gemini, openai or anthropic) and <code>AI_API_KEY</code> to your <code>.env</code> and restart.</>}</Notice></div>}
         </Card>
       </div>
 

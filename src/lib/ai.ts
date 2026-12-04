@@ -1,16 +1,20 @@
 import 'server-only';
 import type { Overrides, ProductRow } from './types';
+import { env } from './hosted';
 
 /**
  * Bring-your-own LLM for feed copy. Env: AI_PROVIDER (gemini | openai | anthropic), AI_API_KEY, optional AI_MODEL.
  */
-export const aiConfigured = () => Boolean(process.env.AI_API_KEY);
-const provider = () => (process.env.AI_PROVIDER || 'gemini').toLowerCase();
-const model = () => process.env.AI_MODEL || ({ gemini: 'gemini-2.5-flash', openai: 'gpt-5-mini', anthropic: 'claude-haiku-5-5' } as Record<string, string>)[provider()] || 'gemini-2.5-flash';
+const KEY_FOR: Record<string, string> = { gemini: 'GEMINI_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY' };
+/** AI_PROVIDER + AI_API_KEY, or else the first of GEMINI_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY that is set. */
+const provider = () => (env('AI_PROVIDER') || (env('AI_API_KEY') ? 'gemini' : Object.keys(KEY_FOR).find((p) => env(KEY_FOR[p])) || 'gemini')).toLowerCase();
+const apiKey = () => env('AI_API_KEY') || env(KEY_FOR[provider()] || '');
+export const aiConfigured = () => Boolean(apiKey());
+const model = () => env('AI_MODEL') || ({ gemini: 'gemini-2.5-flash', openai: 'gpt-5-mini', anthropic: 'claude-haiku-5-5' } as Record<string, string>)[provider()] || 'gemini-2.5-flash';
 export const aiLabel = () => `${provider()} · ${model()}`;
 
 async function complete(system: string, user: string): Promise<string> {
-  const key = process.env.AI_API_KEY!;
+  const key = apiKey();
   const p = provider();
   let res: Response;
   if (p === 'openai') {

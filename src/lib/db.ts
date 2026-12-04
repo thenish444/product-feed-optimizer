@@ -3,22 +3,33 @@ import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { env, userDataDir } from './hosted';
 import type { Job, Overrides, Product, ProductRow, Settings, TemplateOptions, TemplateRow, TemplateSpec } from './types';
 
-export const DATA_DIR = path.resolve(/* turbopackIgnore: true */ process.env.DATA_DIR || './data');
-export const dirs = {
-  renders: path.join(DATA_DIR, 'renders'),
-  templates: path.join(DATA_DIR, 'templates'),
-  fonts: path.join(DATA_DIR, 'fonts'),
-  cache: path.join(DATA_DIR, 'cache'),
-};
-for (const d of [DATA_DIR, ...Object.values(dirs)]) fs.mkdirSync(d, { recursive: true });
+const BASE_DIR = path.resolve(/* turbopackIgnore: true */ process.env.DATA_DIR || './data');
+export const DATA_ROOT = BASE_DIR;
+type Dirs = { renders: string; templates: string; fonts: string; cache: string };
 
-const g = globalThis as unknown as { __feedDb?: Database.Database };
-export const db: Database.Database = g.__feedDb || new Database(path.join(DATA_DIR, 'feed.db'));
-g.__feedDb = db;
-db.pragma('journal_mode = WAL');
-db.exec(`
+/** This user's data folder (hosted mode: one per user; self-hosted: DATA_DIR). */
+export const dataDir = () => userDataDir(BASE_DIR);
+
+function dirsFor(base: string): Dirs {
+  return { renders: path.join(base, 'renders'), templates: path.join(base, 'templates'), fonts: path.join(base, 'fonts'), cache: path.join(base, 'cache') };
+}
+
+/** Folders for the current user. A proxy so existing `dirs.renders` calls stay as they are. */
+export const dirs = new Proxy({} as Dirs, { get: (_t, prop) => dirsFor(dataDir())[prop as keyof Dirs] });
+
+const g = globalThis as unknown as { __feedDbs?: Map<string, Database.Database> };
+const dbs = (g.__feedDbs ||= new Map());
+
+function open(base: string): Database.Database {
+  const hit = dbs.get(base);
+  if (hit) return hit;
+  for (const d of [base, ...Object.values(dirsFor(base))]) fs.mkdirSync(d, { recursive: true });
+  const db = new Database(path.join(base, 'feed.db'));
+  db.pragma('journal_mode = WAL');
+  db.exec(`
   CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY, source_id TEXT NOT NULL, data TEXT NOT NULL, overrides TEXT NOT NULL DEFAULT '{}',
@@ -37,6 +48,33 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS fonts (name TEXT PRIMARY KEY, file TEXT NOT NULL);
 `);
+  db.prepare("INSERT OR IGNORE INTO kv (key, value) VALUES ('created_at', ?)").run(new Date().toISOString());
+  // A job left running by a restart can't finish.
+  db.prepare("UPDATE jobs SET status = 'error', message = 'Interrupted by a restart', finished_at = ? WHERE status = 'running'").run(new Date().toISOString());
+  dbs.set(base, db);
+  return db;
+}
+
+/** The database for the current user. A proxy so existing `db.prepare(...)` calls stay as they are. */
+export const db = new Proxy({} as Database.Database, {
+  get(_t, prop) {
+    const d = open(dataDir()) as unknown as Record<string | symbol, unknown>;
+    const v = d[prop];
+    return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(d) : v;
+  },
+});
+
+/** Close a user's database (before their folder is deleted). */
+export function closeDb(base: string) {
+  const d = dbs.get(base);
+  if (d) { d.close(); dbs.delete(base); }
+}
+
+/** When this workspace was first used (hosted clean-up). */
+export function workspaceCreated(): string {
+  const r = db.prepare("SELECT value FROM kv WHERE key = 'created_at'").get() as { value: string } | undefined;
+  return r?.value || new Date().toISOString();
+}
 
 const now = () => new Date().toISOString();
 
@@ -67,7 +105,7 @@ export function saveSettings(patch: Partial<Settings>): Settings {
 
 /** Secret part of the public feed URLs. Set FEED_TOKEN to fix it, otherwise one is generated once. */
 export function feedToken(): string {
-  if (process.env.FEED_TOKEN) return process.env.FEED_TOKEN;
+  if (env('FEED_TOKEN')) return env('FEED_TOKEN');
   const row = db.prepare('SELECT value FROM kv WHERE key = ?').get('feed_token') as { value: string } | undefined;
   if (row) return row.value;
   const t = crypto.randomBytes(12).toString('hex');
@@ -216,5 +254,3 @@ export function recentJobs(limit = 15): Job[] {
 export function runningJob(): Job | undefined {
   return db.prepare("SELECT * FROM jobs WHERE status = 'running' ORDER BY id DESC LIMIT 1").get() as Job | undefined;
 }
-/** Jobs left "running" by a crash or restart are marked failed on boot. */
-db.prepare("UPDATE jobs SET status = 'error', message = 'Interrupted by a restart', finished_at = ? WHERE status = 'running'").run(now());
