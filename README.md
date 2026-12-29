@@ -1,10 +1,19 @@
 # Product Feed Optimizer
 
+**Make your product catalogue sell better on Meta and Google.**
+
+For Shopify and WooCommerce stores. It cleans up product titles, improves catalogue images and prepares feeds for Meta and Google Merchant Center, so your products look better and get approved faster.
+
+**Before installing:** see https://ansaridanish.com/tools/product-feed-optimizer. Start with a small product set, check the before and after, then roll it out.
+
+By [Mohd Danish](https://ansaridanish.com), Head of Performance Marketing. Free and open source, MIT licence.
+
+
 **Free, open-source, self-hosted product feed management and catalogue creative automation.** Connect a Shopify store, a WooCommerce store, any product feed or simply a website. Fix feed issues and write Google-ready titles with AI. Turn a layered **PSD template into an ad image for every product**, then publish to **Meta catalogues** and **Google Merchant Center**. It stays up to date on a schedule.
 
 A self-hosted alternative to paid feed tools and catalogue-template tools. You run it on your own subdomain, with your own keys, and the images are hosted by you.
 
-**[About the tool →](https://ansaridanish.com/tools/product-feed-optimizer)** · Built by [Danish Ansari](https://ansaridanish.com)
+**[About the tool →](https://ansaridanish.com/tools/product-feed-optimizer)** · Built by [Mohd Danish](https://ansaridanish.com)
 
 ---
 
@@ -164,4 +173,4 @@ The code is organised as follows:
 
 ## License
 
-[MIT](LICENSE) © Danish Ansari. The bundled Inter font is under the SIL Open Font License (see `assets/fonts/LICENSE.txt`).
+[MIT](LICENSE) © Mohd Danish. The bundled Inter font is under the SIL Open Font License (see `assets/fonts/LICENSE.txt`).
